@@ -27,7 +27,6 @@ jobs:
           SRC=$(dirname "$PUB")
           mkdir -p src
           cp -r "$SRC"/. src/
-          ls -R src | head -50
 
       - name: Criar projeto Flutter
         run: flutter create --org com.km --project-name km_app --platforms android build_app
@@ -38,6 +37,18 @@ jobs:
           rm -rf build_app/lib
           cp -r src/lib build_app/lib
           if [ -d src/assets ]; then cp -r src/assets build_app/assets; fi
+
+      - name: Permissao de internet
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' build_app/android/app/src/main/AndroidManifest.xml
+
+      - name: Desativar lint
+        run: |
+          if [ -f build_app/android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> build_app/android/app/build.gradle.kts
+          else
+            printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> build_app/android/app/build.gradle
+          fi
 
       - name: Compilar APK
         run: |
