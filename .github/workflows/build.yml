@@ -1,13 +1,8 @@
-
 name: Build APK
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -15,53 +10,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Abrir o zip
-        run: unzip -o km_app.zip -d src
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Criar projeto Android
+      - name: Descompactar o ZIP
         run: |
-          flutter create --org com.km --project-name km_app --platforms android build_app
-          rm -rf build_app/test build_app/lib
+          mkdir -p src_tmp
+          unzip -q km_app.zip -d src_tmp
+          PUB=$(find src_tmp -name pubspec.yaml | head -n 1)
+          SRC=$(dirname "$PUB")
+          mkdir -p src
+          cp -r "$SRC"/. src/
+          ls -R src | head -50
+
+      - name: Criar projeto Flutter
+        run: flutter create --org com.km --project-name km_app --platforms android build_app
+
+      - name: Copiar codigo
+        run: |
           cp src/pubspec.yaml build_app/pubspec.yaml
+          rm -rf build_app/lib
           cp -r src/lib build_app/lib
-          mkdir -p build_app/android/app/src/main/res/drawable
-
-          if [ -f src/assets/banner.png ]; then
-            cp src/assets/banner.png build_app/android/app/src/main/res/drawable/banner.png
-            echo "Banner encontrado e copiado."
-          else
-            echo "Banner não encontrado. A compilar sem banner."
-          fi
-
-          python3 src/tools/patch_manifest.py build_app/android/app/src/main/AndroidManifest.xml
+          if [ -d src/assets ]; then cp -r src/assets build_app/assets; fi
 
       - name: Compilar APK
-        working-directory: build_app
         run: |
+          cd build_app
           flutter pub get
-          flutter build apk --release --dart-define=YT_KEY=${{ secrets.YT_KEY }}
-
-      - name: Guardar APK
-        run: cp build_app/build/app/outputs/flutter-apk/app-release.apk KM.apk
+          flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KM-apk
-          path: KM.apk
-
-      - name: Publicar em Releases
-        continue-on-error: true
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: KM (ultima versao)
-          files: KM.apk
+          name: km-app-apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
