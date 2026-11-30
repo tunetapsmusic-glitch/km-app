@@ -1,3 +1,4 @@
+
 name: Build APK
 
 on:
@@ -33,7 +34,14 @@ jobs:
           cp src/pubspec.yaml build_app/pubspec.yaml
           cp -r src/lib build_app/lib
           mkdir -p build_app/android/app/src/main/res/drawable
-          cp src/assets/banner.png build_app/android/app/src/main/res/drawable/banner.png
+
+          if [ -f src/assets/banner.png ]; then
+            cp src/assets/banner.png build_app/android/app/src/main/res/drawable/banner.png
+            echo "Banner encontrado e copiado."
+          else
+            echo "Banner não encontrado. A compilar sem banner."
+          fi
+
           python3 src/tools/patch_manifest.py build_app/android/app/src/main/AndroidManifest.xml
 
       - name: Compilar APK
